@@ -4,7 +4,7 @@
 使い方の例:
     python face_circle_blur.py photo.jpg                 # photo_circle.png を出力
     python face_circle_blur.py photo.jpg -o out.png      # 出力先を指定
-    python face_circle_blur.py *.jpg --mode full         # 元のサイズのまま円の外をぼかす
+    python face_circle_blur.py *.jpg --mode full         # 背景を広く残した正方形で円の外をぼかす
     python face_circle_blur.py photo.jpg --mode transparent  # 円の外を透明にする
 """
 from __future__ import annotations
@@ -158,7 +158,17 @@ def process(img: np.ndarray, faces, args) -> np.ndarray:
                            args.border, lineType=cv2.LINE_AA)
 
     if args.mode == "full":
-        return out[pad:pad + img.shape[0], pad:pad + img.shape[1]]
+        # 背景を残すモードも正方形に整える: 元画像に収まる最大の正方形を、
+        # 顔（全員を残すときは全員の円のまとまり）がなるべく中央に来る位置で切り出す
+        h, w = img.shape[:2]
+        side = min(h, w)
+        xs = [c for cx, _, r in circles for c in (cx - r, cx + r)]
+        ys = [c for _, cy, r in circles for c in (cy - r, cy + r)]
+        mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        x0 = int(round(min(max(mx - side / 2, 0), w - side)))
+        y0 = int(round(min(max(my - side / 2, 0), h - side)))
+        crop = out[pad + y0:pad + y0 + side, pad + x0:pad + x0 + side]
+        return resize_square(crop, args.size)
 
     # crop / transparent: 顔の円を中心にした正方形で切り出す
     # 顔を中央に保ったまま、なるべく元画像の内側に収まるよう余白を縮める
@@ -169,11 +179,15 @@ def process(img: np.ndarray, faces, args) -> np.ndarray:
     half = max(r, min(half, room))
     x0, y0 = int(round(cx - half)), int(round(cy - half))
     side = int(round(half * 2))
-    crop = out[y0:y0 + side, x0:x0 + side]
-    if args.size:
-        crop = cv2.resize(crop, (args.size, args.size), interpolation=cv2.INTER_AREA
-                          if args.size < side else cv2.INTER_CUBIC)
-    return crop
+    return resize_square(out[y0:y0 + side, x0:x0 + side], args.size)
+
+
+def resize_square(crop: np.ndarray, size) -> np.ndarray:
+    if not size:
+        return crop
+    side = crop.shape[0]
+    return cv2.resize(crop, (size, size), interpolation=cv2.INTER_AREA
+                      if size < side else cv2.INTER_CUBIC)
 
 
 def output_path(src: Path, args, multi: bool) -> Path:
@@ -205,7 +219,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="出力ファイル名（入力が複数のときは出力フォルダ）。省略時は <元の名前>_circle.png")
     ap.add_argument("--mode", choices=["crop", "full", "transparent"], default="crop",
                     help="crop: 顔の周りを正方形に切り出し、円の外をぼかす（既定） / "
-                         "full: 元のサイズのまま円の外をぼかす / "
+                         "full: 背景をできるだけ残した正方形（画像の短辺）で円の外をぼかす / "
                          "transparent: 円の外を透明にした PNG（アイコン向け）")
     ap.add_argument("--scale", type=float, default=1.8,
                     help="円の大きさ（検出した顔の幅に対する倍率、既定 1.8。髪まで入れるなら 2.0〜2.4）")
@@ -216,7 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="crop モードで円の外のぼかし部分をどれだけ残すか（半径の倍率、既定 1.6）")
     ap.add_argument("--dim", type=float, default=0, help="背景を暗くする量 %%（既定 0）")
     ap.add_argument("--border", type=int, default=0, help="円のふちに白い線を描く太さ px（既定 0 = なし）")
-    ap.add_argument("--size", type=int, help="出力を指定ピクセルの正方形にリサイズ（crop/transparent）")
+    ap.add_argument("--size", type=int, help="出力を指定ピクセルの正方形にリサイズ")
     ap.add_argument("--all-faces", action="store_true", help="full モードで写っている全員の顔を丸く残す")
     ap.add_argument("--format", choices=[".png", ".jpg"], help="出力形式（既定 .png）")
     return ap
