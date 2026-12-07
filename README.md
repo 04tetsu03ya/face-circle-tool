@@ -10,14 +10,14 @@ Python のインストールは不要です。2回目以降は、起動時に自
 ## できること
 - 顔の自動検出（見つからないときはクリックで指定）
 - プレビューをドラッグで位置調整、ホイールで円の大きさ調整
-- 仕上がり: 切り抜き＋背景ぼかし / 元サイズのまま背景ぼかし / 円の外を透明にした PNG
+- 仕上がり: 切り抜き＋背景ぼかし / 背景を広く残した正方形＋背景ぼかし / 円の外を透明にした PNG
 - ぼかしの強さ、背景を暗く、白いふち、出力サイズ
 - 画像のドラッグ&ドロップ、複数枚の一括保存
 
 ## コマンドで使う（Python がある場合）
     pip install -r requirements.txt
     python app/face_circle_blur.py photo.jpg            # photo_circle.png を出力
-    python app/face_circle_blur.py photo.jpg --mode full
+    python app/face_circle_blur.py photo.jpg --mode full   # 背景を広く残した正方形
     python app/gui.py                                    # 画面版
 
 ## 新しいバージョンを出す手順

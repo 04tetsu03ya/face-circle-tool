@@ -26,7 +26,7 @@ except Exception:  # noqa: BLE001
     TkinterDnD = None
 
 APP_NAME = "顔の丸切り抜き＋背景ぼかし"
-MODES = [("切り抜き＋背景ぼかし", "crop"), ("元のサイズのまま背景ぼかし", "full"),
+MODES = [("切り抜き＋背景ぼかし", "crop"), ("背景を広く残す（正方形）＋背景ぼかし", "full"),
          ("円の外を透明に（アイコン用 PNG）", "transparent")]
 SIZES = ["元のまま", "256 px", "512 px", "1024 px"]
 LOG = APP_DIR / "error_log.txt"
@@ -101,7 +101,7 @@ class App:
         ttk.Checkbutton(box2, text="円のふちに白い線", variable=self.border,
                         command=self.schedule).pack(anchor="w", pady=(4, 0))
         self.all_faces = tk.BooleanVar(value=False)
-        ttk.Checkbutton(box2, text="全員の顔を残す（元のサイズのときのみ）",
+        ttk.Checkbutton(box2, text="全員の顔を残す（背景を広く残すときのみ）",
                         variable=self.all_faces, command=self.schedule).pack(anchor="w")
 
         row = ttk.Frame(left)
@@ -228,8 +228,14 @@ class App:
                 self.schedule()
             return
         if faces:
-            # 切り抜き表示では写真を動かす（円は真ん中に固定）、元サイズ表示では円を動かす
-            direction = 1 if self.mode.get() == "full" else -1
+            # 切り抜き表示では写真を動かす（円は真ん中に固定）。
+            # 背景を広く残す表示では、正方形が画像いっぱいの向きは円を動かし、
+            # 正方形が画像の中を動ける向き（長辺）は写真を動かす
+            if self.mode.get() == "full":
+                h, w = img.shape[:2]
+                direction = (1 if w <= h else -1, 1 if h <= w else -1)
+            else:
+                direction = (-1, -1)
             self.drag = (event.x, event.y, faces[0], direction)
             self.canvas.config(cursor="fleur")
 
@@ -238,7 +244,7 @@ class App:
             return
         x0, y0, (fx, fy, fw, fh), direction = self.drag
         k = self.view[0] * self.view_scale
-        dx, dy = (event.x - x0) / k * direction, (event.y - y0) / k * direction
+        dx, dy = (event.x - x0) / k * direction[0], (event.y - y0) / k * direction[1]
         img, _ = self.cache[self.files[0]]
         cx = min(max(fx + fw / 2 + dx, 0), img.shape[1])
         cy = min(max(fy + fh / 2 + dy, 0), img.shape[0])
